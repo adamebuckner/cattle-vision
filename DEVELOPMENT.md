@@ -1,5 +1,25 @@
 # Grass & Grit development
 
+## v3.0.1 alpha
+
+Issues #9 and #10 are addressed together on the merged v3.0 baseline.
+
+- Gate reach follows the entire opening, including both yellow posts and both sides. Gate and herd actions remain separate while cattle follow. An opening can always be operated when in reach, and closing waits for the player and cattle to clear it.
+- The four starting gates are 60 game units wide. Main equipment roads are 44–46 units wide, and access lanes are 34. The internal and northern lanes keep clearance between fences, with room around the East ridge pond. These widths fit the existing vehicle models and local map scale. The layout remains illustrative.
+- Map travel plans a route around pasture and pen fences, buildings, timber, ponds, and steep vehicle grades. It uses facility approach points and mode-specific footprints. A hitched trailer follows its own heading and checks its turn clearance. Gate changes trigger replanning, manual input cancels the route immediately, and blocked routes stop with a message. Gates only open on player input.
+- Herd groups form two lanes at open gates and spread inside the destination. Settling waits for all groups to clear the fence line. A save made while leading restores the herd's positions. Saved feed quantities stay intact, and hay affected by the two adjusted field edges moves inside its assigned pasture.
+- LiDAR data and GitHub Pages hosting are unchanged.
+
+### Validation
+
+Run `python tests/herd_transfers.py` with Python Playwright and Chromium installed. Set `CHROMIUM_PATH` to use a system browser. This optional regression test drives the game through all directed starting-pasture routes in walking, riding, and tractor modes, plus a manual route and a 24-group transfer. No test dependency is needed for hosting.
+
+- Chromium passed all 36 combinations of directed routes and travel modes, a manually steered transfer with source and destination gate closure, and a 24-group transfer. At settlement the closest groups were at least 18.9 game units apart. Tests also reopened the destination gates from inside while leading.
+- Phone-sized Chromium at 390 × 844 and 844 × 390 passed touch gate and herd actions, keyboard and simulated controller input, and tap-to-drive building approaches. Tested closed and open gates, pond rejection, a hitched turn, and manual route cancellation in WebGL and the canvas fallback.
+- Completed a transfer after reloading mid-drive. A save produced by v3.0 kept its position, cash, Academy credit, trailer, cargo and hay quantity. The hay affected by a widened lane remained inside its assigned pasture.
+- Physical iPhone Safari and hardware controller checks remain open. Trailer articulation and cattle spacing are game-scale motion models. Map travel reports no reachable route when the current vehicle cannot clear the available path.
+
+
 ## v3.0 alpha
 
 Development starts with ease of use, following issue #7 and the v2.9 baseline from PR #6. The release review targets the v2.9 branch. The v2.9 head, `main`, and Pages publishing settings are separate from this work.

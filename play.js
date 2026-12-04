@@ -118,7 +118,7 @@ $('skipMorning').onclick = finishMorning;
 $('morningNext').onclick = () => {
   if (morningStep === 2) {
     if (walk && parked) target = { x: parked.x, y: parked.y };
-    else if (!life().mounted) target = { x: 127, y: 432 };
+    else if (!life().mounted) target = mapDestination(127,432);
     updateMorning();
     focusGame();
   } else if (morningStep === 4) finishMorning();
@@ -287,47 +287,51 @@ function movePlayer(dt, pad) {
   let y = Number(pressed('s', 'arrowdown')) - Number(pressed('w', 'arrowup')) + pad[1];
   const stickActive = moveTouch && Math.hypot(moveTouch.x, moveTouch.y) > .12;
   if (stickActive || Math.abs(x) + Math.abs(y) > .05) target = null;
+  const profile=driveProfile(),oldHeading=heading;
   let speedLimit = Infinity;
   if (target) {
-    steeringRate = 0;
-    const dx = target.x - s.x;
-    const dy = target.y - s.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance < 4) {
-      if (Number.isFinite(target.heading)) heading = target.heading;
-      target = null;
-      x = y = 0;
-    } else {
-      x = dx / distance;
-      y = dy / distance;
-      speedLimit = distance;
-      heading += clamp(wrapAngle(Math.atan2(y, x) - heading), -dt * 3.5, dt * 3.5);
+    steeringRate=0;
+    const point=navigationWaypoint(dt,profile);
+    x=y=0;
+    if(point){
+      const dx=point.x-s.x,dy=point.y-s.y,dist=Math.hypot(dx,dy);
+      const angle=Math.atan2(dy,dx);
+      heading+=clamp(wrapAngle(angle-heading),-dt*profile.turn,dt*profile.turn);
+      if(dist>.01&&(unrollRun||Math.abs(wrapAngle(angle-heading))<.42)){
+        x=dx/dist;y=dy/dist;speedLimit=dist;
+        if(!walk&&!unrollRun)speedLimit=Math.min(speedLimit,dt*(s.hitched?72:110));
+      }
     }
   } else if (stickActive) {
     const yaw = moveTouch.yaw;
     x = -moveTouch.y * Math.cos(yaw) - moveTouch.x * Math.sin(yaw);
     y = -moveTouch.y * Math.sin(yaw) + moveTouch.x * Math.cos(yaw);
-    const turnRate = walk ? 9 : life().mounted ? 6 : 5;
+    const turnRate = profile.turn;
     heading += clamp(wrapAngle(Math.atan2(y, x) - heading), -dt * turnRate, dt * turnRate);
     if (!walk && Math.cos(Math.atan2(y, x) - heading) < .7) x = y = 0;
     steeringRate = 0;
   } else {
     const throttle = clamp(-y, -1, 1);
-    const turnRate = walk ? 2.8 : life().mounted ? 2.2 : 1.8;
+    const turnRate = walk ? 2.8 : life().mounted ? 2.2 : Math.min(1.8,profile.turn);
     steeringRate += (clamp(x, -1, 1) * turnRate - steeringRate) * (1 - Math.exp(-dt * 15));
     heading += steeringRate * dt;
     x = Math.cos(heading) * throttle;
     y = Math.sin(heading) * throttle;
   }
   heading = wrapAngle(heading);
-  const speed = walk ? 65 : life().mounted ? 145 : 205 * (s.hitched ? .8 : 1);
+  const speed = walk ? 65 : s.moving ? 105 : life().mounted ? 145 : 205 * (s.hitched ? .8 : 1);
   const distance = Math.min(speedLimit, speed * dt) / Math.max(1, Math.hypot(x, y));
   const ox = s.x;
   const oy = s.y;
   const nx = clamp(ox + x * distance, 15, worldW() - 15);
   const ny = clamp(oy + y * distance, 15, 585);
-  if (nx !== ox && fenceClear(ox, oy, nx, oy)) s.x = nx;
-  if (ny !== oy && fenceClear(s.x, oy, s.x, ny)) s.y = ny;
+  const nextHeading=heading;
+  heading=oldHeading;
+  if(!rigStep(ox,oy,nx,ny,oldHeading,nextHeading,profile)){
+    if(!target&&nx!==ox)rigStep(ox,oy,nx,oy,oldHeading,nextHeading,profile);
+    if(!target&&ny!==oy)rigStep(s.x,s.y,s.x,ny,heading,nextHeading,profile);
+    if(s.x===ox&&s.y===oy)rigStep(ox,oy,ox,oy,oldHeading,nextHeading,profile);
+  }
   if (life().mounted) {
     life().horseX = s.x;
     life().horseY = s.y;
@@ -375,7 +379,7 @@ function nearbyActions() {
   const active = s.active;
   if (gate >= 0) add('gate', s.paddocks[gate].gate ? 'Close gate' : 'Open gate', gateAction);
   if (s.moving) {
-    if (atPad() >= 0) add('cattle', 'Settle cattle', callCattle);
+    add('cattle', 'Settle cattle', callCattle);
   } else if (s.cows > 0 && !s.load && s.paddocks[active].gate && (gate === active || atPad() === active)) {
     add('cattle', 'Call cattle', callCattle);
   }
