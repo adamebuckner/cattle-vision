@@ -243,3 +243,20 @@ html, body {
   .stage.is-map #scene { inset-block-start: calc(var(--top) + 52px); }
   .stage.is-map #map { width: min(100%, calc((100dvh - var(--top) - var(--bottom) - 110px) * 1.6667)); }
 }
+
+.practice-offer,.place-notice {
+  position:absolute;
+  z-index:2;
+  top:calc(var(--top) + 70px);
+  left:var(--left);
+}
+.place-notice {
+  top:calc(var(--top) + 116px);
+  max-width:min(250px,58vw);
+  padding:5px 9px;
+  border-radius:6px;
+  background:var(--hud-bg);
+  pointer-events:none;
+}
+#learningMode { font:inherit; padding:6px; margin:4px; }
+#recoverPlayer { margin:4px 0; }

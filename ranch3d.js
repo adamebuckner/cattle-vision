@@ -80,13 +80,42 @@ function sceneryBatches(){
   world.add(batch);
  }
 }
-function clear(g){while(g.children.length)g.remove(g.children[0])}function fence(x,z,X,Z){let n=Math.ceil(Math.hypot(X-x,Z-z)/18);for(let i=0;i<=n;i++){let t=i/n;box(world,0x71543b,x+(X-x)*t,6,z+(Z-z)*t,2,12,2)}for(let i=0;i<n;i++)for(let h of [4,9]){let x0=x+(X-x)*i/n,z0=z+(Z-z)*i/n,x1=x+(X-x)*(i+1)/n,z1=z+(Z-z)*(i+1)/n;let m=box(world,0x8c704c,(x+X)/2,h,(z+Z)/2,Math.hypot(X-x,Z-z),1.2,1.2);m.rotation.y=-Math.atan2(Z-z,X-x);m.userData.rail=[x0,z0,x1,z1,h]}}
+function clear(g){while(g.children.length)g.remove(g.children[0])}function fence(x,z,X,Z){let n=Math.ceil(Math.hypot(X-x,Z-z)/18);for(let i=0;i<=n;i++){let t=i/n;box(world,0x71543b,x+(X-x)*t,4,z+(Z-z)*t,1.5,8,1.5)}for(let i=0;i<n;i++)for(let h of [3,6]){let x0=x+(X-x)*i/n,z0=z+(Z-z)*i/n,x1=x+(X-x)*(i+1)/n,z1=z+(Z-z)*(i+1)/n;let m=box(world,0x8c704c,(x+X)/2,h,(z+Z)/2,Math.hypot(X-x,Z-z),1.2,1.2);m.rotation.y=-Math.atan2(Z-z,X-x);m.userData.rail=[x0,z0,x1,z1,h]}}
  function animal(horse,c,face){let g=new T.Group(),legs=[];ball(g,c,0,horse?15:12,0,horse?12:11,horse?5:6,5);ball(g,c,-7,horse?15:12,0,6,6,5);ball(g,c,7,horse?16:12,0,5,6,5);let neck=ball(g,c,10,horse?21:14,0,horse?4:5,horse?8:5,3.5);neck.rotation.z=-.45;ball(g,face,horse?15:14,horse?27:15,0,5,3.5,3);ball(g,horse?0x49382e:0x55504a,horse?18:17,horse?25:13,0,3,2,2.8);for(let z of [-2.5,2.5]){ball(g,c,13,horse?31:18,z,1,horse?3:1.5,1);ball(g,0x171717,15,horse?28:16,z*1.1,.55,.55,.55)}for(let x of [-7,7])for(let z of [-3,3]){let p=new T.Group();p.position.set(x,horse?13:10,z);g.add(p);let l=horse?12:9;box(p,c,0,-l/2,0,2,l,2);box(p,0x292723,0,-l,0,2.5,2,2.5);legs.push(p)}ball(g,0x35291f,-12,horse?11:8,0,1.5,horse?8:5,1.5);if(horse){ball(g,0x34291f,7,23,0,2,6,2);box(g,0x4c3322,0,20,0,8,2,7)}g.userData.legs=legs;return g}
  function tractor(){let g=new T.Group();box(g,0x38763b,0,10,0,28,10,14);box(g,0x427c39,-5,20,0,12,12,13);box(g,0x92b6bf,-5,21,0,12.5,8,13.5);box(g,0x285b32,-5,27,0,15,2,16);for(let x of [-9,10])for(let z of [-9,9]){let r=x<0?9:6;let w=mesh(g,cyl,0x222522,x,r,z,r,4,r);w.rotation.x=Math.PI/2;let hub=mesh(g,cyl,0xd7b74a,x,r,z+Math.sign(z)*2.2,r*.55,1,r*.55);hub.rotation.x=Math.PI/2}box(g,0x30352e,8,20,-5,2,13,2);for(let z of [-8,8]){let arm=box(g,0x397b36,12,11,z,24,2,2);arm.rotation.z=-.18;}let bucket=box(g,0x444943,27,5,0,9,4,17);g.userData.bucket=bucket;return g}
- function bale(g,x,y,z){let b=mesh(g,cyl,0xc5a04f,x,y,z,5,7,5);b.rotation.x=Math.PI/2;return b}
+ function gableRoof(){
+  const shape=new T.Shape();
+  shape.moveTo(-.5,0);shape.lineTo(.5,0);shape.lineTo(0,1);shape.closePath();
+  const geometry=new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false});
+  geometry.translate(0,0,-.5);
+  geometry.rotateY(Math.PI/2);
+  return geometry;
+ }
+ const signs=new T.Group();
+ scene.add(signs);
+ const buildingColors={feed:0x98513d,market:0x795846,land:0x6b805c,office:0xb69b73};
+ function addSign(place){
+  const canvas=document.createElement('canvas');
+  canvas.width=320;canvas.height=64;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#27372b';ctx.fillRect(0,0,320,64);
+  ctx.strokeStyle='#dcc894';ctx.lineWidth=4;ctx.strokeRect(2,2,316,60);
+  ctx.fillStyle='#fff2cc';ctx.font='bold 36px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(place.name,160,32,300);
+  const texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;
+  const sign=new T.Sprite(new T.SpriteMaterial({map:texture}));
+  sign.scale.set(39,7.8,1);
+  sign.position.set(place.x,elevation(place.x,place.y)+(place.key==='herd'?16:place.key==='stable'?34:40),place.y);
+  signs.add(sign);
+ }
+ function bale(g,x,y,z,scale=1){let b=mesh(g,cyl,0xc5a04f,x,y,z,5*scale,7*scale,5*scale);b.rotation.x=Math.PI/2;return b}
  function trailer(){let g=new T.Group();box(g,0x665441,0,5,0,42,3,19);box(g,0x55534a,26,4,0,15,2,2);for(let x of [-13,13])for(let z of [-11,11]){let w=mesh(g,cyl,0x242622,x,4,z,4,3,4);w.rotation.x=Math.PI/2}return g}
  function rider(g,shirt=0x354d65){ball(g,shirt,-1,25,0,3,5,2.5);ball(g,0xd2a27c,0,32,0,2.3,2.7,2.3);box(g,0x594b38,0,34,0,7,1,6);ball(g,0x594b38,0,35,0,2.8,1.7,2.8);for(let z of [-4,4]){let l=box(g,0x34435b,0,19,z,2,9,2);l.rotation.z=.35;box(g,0x382c24,2,15,z,4,2,2)}}
- function person(shirt){let g=new T.Group();ball(g,shirt,0,13,0,3,5,2.5);ball(g,0xd2a27c,0,20,0,2.5,3,2.5);box(g,0x594b38,0,23,0,7,1,6);let legs=[];for(let z of [-1.6,1.6]){let p=new T.Group();p.position.set(0,9,z);g.add(p);box(p,0x34435b,0,-4,0,2,8,2);box(p,0x382c24,1,-8,0,3,2,2);legs.push(p)}g.userData.legs=legs;return g}const gates=[];const cargoTractor=new T.Group(),cargoTrailer=new T.Group();const front=bale(cargoTractor,27,10,0),rear=bale(cargoTractor,-20,9,0);const trailerCargo=Array.from({length:6},(_,i)=>bale(cargoTrailer,-14+Math.floor(i/2)*14,11,i%2?5:-5));let parkedTractor;let signature='',player,horse,cows=[],young=[],wagon,loads=new T.Group();loads.add(cargoTractor,cargoTrailer);scene.add(loads);const roofGeometry=new T.CylinderGeometry(1,1,1,3),pondGeometry=new T.CylinderGeometry(1,1,.6,32);function rebuild(d){gates.length=0;for(let o of world.children){if(o.geometry?.attributes?.color||o.userData.surface){o.geometry.dispose();o.material.dispose();}else if(o.isInstancedMesh){if(!o.userData.sharedGeometry)o.geometry.dispose();o.dispose();}}clear(world);terrain(d);for(let p of d.paddocks){let {x,y,w,h}=p;let blades=new T.InstancedMesh(new T.ConeGeometry(.8,3,3),mat(0x456d35),220);blades.count=0;let dummy=new T.Object3D();for(let j=0;j<220;j++){let xx=x+5+(j*47%Math.max(1,w-10)),zz=y+5+(j*29%Math.max(1,h-10));if(!pointIn(xx,zz,p.poly))continue;dummy.position.set(xx,1+elevation(xx,zz),zz);dummy.scale.set(1,.65+(j%7)*.13,1);dummy.updateMatrix();blades.setMatrixAt(blades.count++,dummy.matrix);}world.add(blades);for(let [a,b] of p.edges)fence(a[0],a[1],b[0],b[1]);let gx=p.gx,gy=p.gy,half=p.gateHalf;let gate=new T.Group();world.add(gate);gates.push(gate);gate.position.set(gx-half,0,gy);gate.rotation.y=p.open?Math.PI/2:0;for(let h of [3,6,9])box(gate,0xc3ad77,half,h,0,half*2,1.3,1.3);for(let x of [0,half*.67,half*1.33,half*2])box(gate,0xb49c68,x,6,0,1.5,11,1.5);box(world,0xd9b64b,gx-half,7,gy,3,14,3);box(world,0xd9b64b,gx+half,7,gy,3,14,3);box(world,0x8bbbc9,x+w/2,2,y+25,15,4,10)}for(let p of d.places){if(p.key==='herd'){for(const [[x,z],[X,Z]] of d.penFence)fence(x,z,X,Z);continue}box(world,0x985d42,p.x,12,p.y,p.w,24,p.h);let roof=mesh(world,roofGeometry,0x4f5653,p.x,29,p.y,p.h*.64,p.w+5,p.h*.64);roof.rotation.z=Math.PI/2;roof.rotation.y=Math.PI/2;box(world,0x49382c,p.x,8,p.y+p.h/2+.5,18,16,1)}box(world,0x765239,115,0,545,85,1,65);for(let i=0;i<5;i++)box(world,0x9a744e,78+i*15,1,545,5,1,55);box(world,0x956744,235,10,550,50,20,40);for(let p of d.scenery?.ponds||[]){let m=mesh(world,pondGeometry,0x527f94,p.x,.2,p.y,p.rx,1,p.ry);m.userData.pond=true;}for(const [i,t] of d.scenery.trees.entries()){
+ function person(shirt){let g=new T.Group();ball(g,shirt,0,13,0,3,5,2.5);ball(g,0xd2a27c,0,20,0,2.5,3,2.5);box(g,0x594b38,0,23,0,7,1,6);let legs=[];for(let z of [-1.6,1.6]){let p=new T.Group();p.position.set(0,9,z);g.add(p);box(p,0x34435b,0,-4,0,2,8,2);box(p,0x382c24,1,-8,0,3,2,2);legs.push(p)}g.userData.legs=legs;return g}const gates=[];const cargoTractor=new T.Group(),cargoTrailer=new T.Group();const front=bale(cargoTractor,27,10,0),rear=bale(cargoTractor,-20,9,0);const trailerCargo=Array.from({length:6},(_,i)=>bale(cargoTrailer,-14+Math.floor(i/2)*14,11,i%2?5:-5));let parkedTractor;let signature='',player,horse,cows=[],young=[],wagon,loads=new T.Group();loads.add(cargoTractor,cargoTrailer);scene.add(loads);const roofGeometry=gableRoof(),pondGeometry=new T.CylinderGeometry(1,1,.6,32);function rebuild(d){gates.length=0;
+ for(const sign of signs.children){sign.material.map.dispose();sign.material.dispose();}
+ signs.clear();
+ for(const place of [...d.places,{key:'stable',name:'Stable',x:235,y:550}])addSign(place);for(let o of world.children){if(o.geometry?.attributes?.color||o.userData.surface){o.geometry.dispose();o.material.dispose();}else if(o.isInstancedMesh){if(!o.userData.sharedGeometry)o.geometry.dispose();o.dispose();}}clear(world);terrain(d);for(let p of d.paddocks){let {x,y,w,h}=p;let blades=new T.InstancedMesh(new T.ConeGeometry(.8,3,3),mat(0x456d35),220);blades.count=0;let dummy=new T.Object3D();for(let j=0;j<220;j++){let xx=x+5+(j*47%Math.max(1,w-10)),zz=y+5+(j*29%Math.max(1,h-10));if(!pointIn(xx,zz,p.poly))continue;dummy.position.set(xx,1+elevation(xx,zz),zz);dummy.scale.set(1,.65+(j%7)*.13,1);dummy.updateMatrix();blades.setMatrixAt(blades.count++,dummy.matrix);}world.add(blades);for(let [a,b] of p.edges)fence(a[0],a[1],b[0],b[1]);let gx=p.gx,gy=p.gy,half=p.gateHalf;let gate=new T.Group();world.add(gate);gates.push(gate);gate.position.set(gx-half,0,gy);gate.rotation.y=p.open?Math.PI/2:0;for(let h of [2,4,6])box(gate,0xc3ad77,half,h,0,half*2,1.3,1.3);for(let x of [0,half*.67,half*1.33,half*2])box(gate,0xb49c68,x,4,0,1.5,8,1.5);box(world,0xd9b64b,gx-half,4.5,gy,2,9,2);box(world,0xd9b64b,gx+half,4.5,gy,2,9,2);box(world,0x8bbbc9,x+w/2,2,y+25,15,4,10)}for(let p of d.places){if(p.key==='herd'){for(const [[x,z],[X,Z]] of d.penFence)fence(x,z,X,Z);continue}box(world,buildingColors[p.key]||0x985d42,p.x,12,p.y,p.w,24,p.h);mesh(world,roofGeometry,0x4f5653,p.x,24,p.y,p.w+4,p.key==='market'?13:9,p.h+4);box(world,0x49382c,p.x,8,p.y+p.h/2+.5,p.key==='feed'?38:p.key==='market'?28:14,p.key==='feed'?18:16,1)}box(world,0x765239,115,0,545,85,1,65);for(let i=0;i<5;i++)box(world,0x9a744e,78+i*15,1,545,5,1,55);box(world,0x956744,235,10,550,50,20,40);for(let p of d.scenery?.ponds||[]){let m=mesh(world,pondGeometry,0x527f94,p.x,.2,p.y,p.rx,1,p.ry);m.userData.pond=true;}for(const [i,t] of d.scenery.trees.entries()){
  const size=.8+(i%7)*.07;
  mesh(world,cyl,0x79583d,t.x,7*size,t.y,1.6,14*size,1.6);
  ball(world,0x355b35,t.x,18*size,t.y,8*size,12*size,8*size);
@@ -132,9 +161,9 @@ function clear(g){while(g.children.length)g.remove(g.children[0])}function fence
   object.position.set(x,elevation(x,z),z);
  }
  const pivot=(from,to,dt)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*(1-Math.exp(-dt*12));
- let lastX,lastY,penSig="",feedSig="",lastTime=0,cameraYaw;const eye=new T.Vector3(),look=new T.Vector3(),aim=new T.Vector3(),penActors=new T.Group(),feedActors=new T.Group();scene.add(penActors,feedActors);return function(d){renderer.domElement.style.display=d.on&&!contextLost?'block':'none';if(contextLost)return false;if(!d.on){cameraYaw=undefined;lastTime=0;return;}const now=performance.now(),lowPower=renderer.getPixelRatio()>1||navigator.hardwareConcurrency<=4;if(lowPower&&lastTime&&now-lastTime<28)return;const dt=Math.min(.1,(now-lastTime)/1000);lastTime=now;const layout=d.width+":"+d.paddocks.length;if(layout!==signature){signature=layout;rebuild(d)}for(let i=0;i<gates.length;i++)gates[i].rotation.y=pivot(gates[i].rotation.y,d.paddocks[i].open?Math.PI/2:0,dt);let count=d.cows.length, calfCount=Math.min(count,Math.ceil(d.calves/3));if(cows.length!==count||!player||player.userData.mounted!==d.mounted||player.userData.walk!==d.walk||player.userData.profile!==JSON.stringify(d.profile)||!!horse!==!!(d.owned&&!d.mounted)||young.length!==calfCount||!!wagon!==!!d.trailerOwned){clear(actors);cows=d.cows.map(a=>{let g=animal(false,a.color,a.face);g.scale.setScalar(a.scale);actors.add(g);return g});player=d.walk?person(d.profile.shirt):d.mounted?animal(true,d.profile.horseColor,d.profile.horseColor):tractor();player.userData.walk=d.walk;player.userData.profile=JSON.stringify(d.profile);parkedTractor=(d.walk||d.mounted)?tractor():null;if(parkedTractor)actors.add(parkedTractor);player.userData.mounted=d.mounted;if(d.mounted)rider(player,d.profile.shirt);actors.add(player);young=Array.from({length:calfCount},(_,i)=>{let a=d.cows[i],g=animal(false,a.color,a.face);g.scale.setScalar(.58);actors.add(g);return g});wagon=d.trailerOwned?trailer():null;if(wagon)actors.add(wagon);horse=d.owned&&!d.mounted?animal(true,d.profile.horseColor,d.profile.horseColor):null;if(horse)actors.add(horse);rebuildHerdBatches();}d.cows.forEach((a,i)=>{let g=cows[i];g.position.set(a.x,elevation(a.x,a.y),a.y);g.rotation.y=-a.angle;g.userData.legs.forEach((l,j)=>l.rotation.z=Math.sin(d.clock*3+i+j*Math.PI)*.13)});young.forEach((g,i)=>{let a=d.cows[i];g.position.set(a.x-8,elevation(a.x-8,a.y+8),a.y+8);g.rotation.y=-a.angle});
- if(parkedTractor&&d.parked){groundVehicle(parkedTractor,d.parked.x,d.parked.y,d.parked.heading,10,9);}if(horse)horse.position.set(d.hx,elevation(d.hx,d.hy),d.hy);
- let ps=JSON.stringify([d.heifers,d.penHay>0]);if(ps!==penSig){penSig=ps;clear(penActors);for(let i=0;i<Math.min(14,d.heifers||0);i++){let x=188+i%5*20,z=55+Math.floor(i/5)*28,g=animal(false,0x30322b,0x30322b);g.scale.setScalar(.75);g.position.set(x,elevation(x,z),z);penActors.add(g);}if(d.penHay>0)bale(penActors,276,elevation(276,145)+5,145);}
+ let lastX,lastY,penSig="",feedSig="",lastTime=0,cameraYaw,clearFraction=1;const eye=new T.Vector3(),look=new T.Vector3(),aim=new T.Vector3(),penActors=new T.Group(),feedActors=new T.Group();scene.add(penActors,feedActors);return function(d){renderer.domElement.style.display=d.on&&!contextLost?'block':'none';if(contextLost)return false;if(!d.on){cameraYaw=undefined;lastTime=0;return;}const now=performance.now(),lowPower=renderer.getPixelRatio()>1||navigator.hardwareConcurrency<=4;if(lowPower&&lastTime&&now-lastTime<28)return;const dt=Math.min(.1,(now-lastTime)/1000);lastTime=now;const layout=d.width+":"+d.paddocks.length;if(layout!==signature){signature=layout;rebuild(d)}for(let i=0;i<gates.length;i++)gates[i].rotation.y=pivot(gates[i].rotation.y,d.paddocks[i].open?Math.PI/2:0,dt);let count=d.cows.length, calfCount=Math.min(count,Math.ceil(d.calves/3));if(cows.length!==count||!player||player.userData.mounted!==d.mounted||player.userData.walk!==d.walk||player.userData.profile!==JSON.stringify(d.profile)||!!horse!==!!(d.owned&&!d.mounted)||young.length!==calfCount||!!wagon!==!!d.trailerOwned){clear(actors);cows=d.cows.map(a=>{let g=animal(false,a.color,a.face);g.scale.setScalar(a.scale*d.scale);actors.add(g);return g});player=d.walk?person(d.profile.shirt):d.mounted?animal(true,d.profile.horseColor,d.profile.horseColor):tractor();player.userData.walk=d.walk;player.userData.profile=JSON.stringify(d.profile);parkedTractor=(d.walk||d.mounted)?tractor():null;if(parkedTractor)actors.add(parkedTractor);player.userData.mounted=d.mounted;if(d.mounted)rider(player,d.profile.shirt);actors.add(player);young=Array.from({length:calfCount},(_,i)=>{let a=d.cows[i],g=animal(false,a.color,a.face);g.scale.setScalar(.58*d.scale);actors.add(g);return g});wagon=d.trailerOwned?trailer():null;if(wagon)actors.add(wagon);horse=d.owned&&!d.mounted?animal(true,d.profile.horseColor,d.profile.horseColor):null;if(horse)actors.add(horse);rebuildHerdBatches();}d.cows.forEach((a,i)=>{let g=cows[i];g.position.set(a.x,elevation(a.x,a.y),a.y);g.rotation.y=-a.angle;g.userData.legs.forEach((l,j)=>l.rotation.z=Math.sin(d.clock*3+i+j*Math.PI)*.13)});young.forEach((g,i)=>{let a=d.cows[i];g.position.set(a.x-8,elevation(a.x-8,a.y+8),a.y+8);g.rotation.y=-a.angle});
+ if(parkedTractor&&d.parked){groundVehicle(parkedTractor,d.parked.x,d.parked.y,d.parked.heading,10*d.scale,9*d.scale);}if(horse)horse.position.set(d.hx,elevation(d.hx,d.hy),d.hy);
+ let ps=JSON.stringify([d.heifers,d.penHay>0]);if(ps!==penSig){penSig=ps;clear(penActors);for(let i=0;i<Math.min(14,d.heifers||0);i++){let x=188+i%5*20,z=55+Math.floor(i/5)*28,g=animal(false,0x30322b,0x30322b);g.scale.setScalar(.75*d.scale);g.position.set(x,elevation(x,z),z);penActors.add(g);}if(d.penHay>0)bale(penActors,276,elevation(276,145)+5*d.scale,145,d.scale);}
  const feedKey=JSON.stringify(d.feedPlan);
  if(feedKey!==feedSig){
   feedSig=feedKey;
@@ -160,7 +189,7 @@ function clear(g){while(g.children.length)g.remove(g.children[0])}function fence
       rail.rotation.y=-a+Math.PI/2;
      }
     }
-    bale(feedActors,f.x,y+5,f.y);
+    bale(feedActors,f.x,y+5*d.scale,f.y,d.scale);
    }
   }
  }
@@ -168,35 +197,56 @@ function clear(g){while(g.children.length)g.remove(g.children[0])}function fence
  cargoTrailer.visible=!!wagon;
  if(wagon){
   const pose=d.towPose||d.park;
-  groundVehicle(wagon,pose.x,pose.y,pose.heading||0,13,11);
+  groundVehicle(wagon,pose.x,pose.y,pose.heading||0,13*d.scale,11*d.scale);
   cargoTrailer.position.copy(wagon.position);
   cargoTrailer.rotation.copy(wagon.rotation);
   trailerCargo.forEach((b,i)=>{b.visible=d.trailerBales[i]>0;});
  }
  cargoTractor.visible=!!tp;
  if(tp){
-  groundVehicle(cargoTractor,tp.x,tp.y,tp.heading,10,9);
+  groundVehicle(cargoTractor,tp.x,tp.y,tp.heading,10*d.scale,9*d.scale);
   front.position.y=10+d.loader*5;
   front.visible=d.frontBale>0;
   rear.visible=d.rearBale>0&&!d.hitched;
  }
- if(player.userData.bucket)player.userData.bucket.position.y=5+d.loader*5;if(!d.mounted&&!d.walk)groundVehicle(player,d.x,d.y,d.heading,10,9);
+ if(player.userData.bucket)player.userData.bucket.position.y=5+d.loader*5;if(!d.mounted&&!d.walk)groundVehicle(player,d.x,d.y,d.heading,10*d.scale,9*d.scale);
  else{player.position.set(d.x,elevation(d.x,d.y),d.y);player.rotation.y=-d.heading;}let moving=Math.hypot(d.x-(lastX??d.x),d.y-(lastY??d.y))>.05;lastX=d.x;lastY=d.y;player.userData.legs?.forEach((l,j)=>l.rotation.z=moving?Math.sin(d.clock*12+j*Math.PI/2)*.5:0);let w=api.canvas.clientWidth,h=api.canvas.clientHeight;if(!w||!h)return;if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.floor(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;
  const portraitFov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(24))/camera.aspect));
  camera.fov=T.MathUtils.clamp(portraitFov,65,95);
- camera.updateProjectionMatrix()}player.visible=d.cameraMode!==1;
+ camera.updateProjectionMatrix()}player.scale.setScalar(d.scale);
+ if(parkedTractor)parkedTractor.scale.setScalar(d.scale);
+ if(wagon)wagon.scale.setScalar(d.scale);
+ if(horse)horse.scale.setScalar(d.scale);
+ cargoTractor.scale.setScalar(d.scale);cargoTrailer.scale.setScalar(d.scale);
+ player.visible=d.cameraMode!==1;
  const first=cameraYaw===undefined;
  cameraYaw=first?(d.viewYaw ?? d.heading):pivot(cameraYaw,d.viewYaw ?? d.heading,dt);
  const cos=Math.cos(cameraYaw),sin=Math.sin(cameraYaw);
- const dist=d.cameraMode===1?3:d.cameraMode===2?110:75;
- const x=d.x-cos*dist,z=d.y-sin*dist,ground=elevation(d.x,d.y);
- eye.set(x,Math.max(elevation(x,z)+8,ground+(d.cameraMode===1?25:d.cameraMode===2?85:43)),z);
- aim.set(d.x+cos*30,ground+12+(d.viewPitch||0)*65,d.y+sin*30);
+ const ground=elevation(d.x,d.y);
+ const anchor={x:d.x,y:d.y,z:ground+(d.mounted?16:13)};
+ const dist=d.cameraMode===1?3:d.cameraMode===2?88:57;
+ const wanted={x:d.x-cos*dist,y:d.y-sin*dist,z:ground+(d.cameraMode===1?16:d.cameraMode===2?55:32)};
+ const available=d.cameraPathFraction(anchor,wanted,elevation);
  const blend=first?1:1-Math.exp(-dt*10);
- camera.position.lerp(eye,blend);
- camera.position.y=Math.max(camera.position.y,elevation(camera.position.x,camera.position.z)+8);
+ clearFraction=first?available:Math.min(available,clearFraction+(available-clearFraction)*blend);
+ if(d.cameraMode!==1&&clearFraction<.36){
+  // A short chase arm can put the lens inside the cab. Lift above the model and nearby roofs.
+  const lift=clearFraction<.08?62:49;
+  eye.set(d.x-cos*6,ground+lift,d.y-sin*6);
+ }else if(available<.08){
+  eye.set(d.x-cos*6,ground+62,d.y-sin*6);
+ }else{
+  eye.set(anchor.x+(wanted.x-anchor.x)*clearFraction,
+    anchor.z+(wanted.z-anchor.z)*clearFraction,anchor.y+(wanted.y-anchor.y)*clearFraction);
+ }
+ const lookAhead=d.cameraMode===1?22:clearFraction<.36?0:10;
+ aim.set(d.x+cos*lookAhead,ground+8+(d.viewPitch||0)*46,d.y+sin*lookAhead);
+ camera.position.copy(eye);
  look.lerp(aim,blend);
  camera.lookAt(look);
+ for(const sign of signs.children){
+  sign.visible=Math.hypot(sign.position.x-d.x,sign.position.z-d.y)<160;
+ }
  for(const animal of cows)animal.updateMatrixWorld(true);
  for(const calf of young)calf.updateMatrixWorld(true);
  for(const {batch,meshes} of herdBatches){

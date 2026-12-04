@@ -26,7 +26,7 @@ function buildingBounds(place) {
   return [place.x-place.w/2,place.y-place.h/2,place.x+place.w/2,place.y+place.h/2];
 }
 
-const stablePlace={x:235,y:550,w:50,h:40};
+const stablePlace={key:'stable',name:'Stable',x:235,y:550,w:50,h:40};
 
 function penEdges(place){
   const [x,y,X,Y]=buildingBounds(place);
@@ -43,8 +43,8 @@ function equipmentDestination(pose,length,width) {
 
 function parkedEquipment() {
   const spots=[];
-  if((walk||life().mounted)&&parked)spots.push(equipmentDestination(parked,28,22));
-  if(s.trailerOwned&&!s.hitched)spots.push(equipmentDestination(parkedTrailer(),42,24));
+  if((walk||life().mounted)&&parked)spots.push(equipmentDestination(parked,tractorBody.length,tractorBody.width));
+  if(s.trailerOwned&&!s.hitched)spots.push(equipmentDestination(parkedTrailer(),trailerBody.length,trailerBody.width));
   return spots;
 }
 
@@ -228,10 +228,12 @@ function planRoute(start,goal,radius,grade=false,avoid=null,index=collisionIndex
   return null;
 }
 
-function driveProfile() {
-  if(walk)return {radius:4,turn:9,grade:false};
-  if(life().mounted)return {radius:7,turn:5,grade:false};
-  return {radius:s.hitched?14:12,turn:s.hitched?1.45:2.5,grade:true};
+function driveProfile(forRoute=!!target) {
+  // Give a map-assisted herd transfer room for the animals following the player.
+  const leadingRoute=s.moving&&forRoute;
+  if(walk)return {radius:leadingRoute?4:2.5,turn:9,grade:false};
+  if(life().mounted)return {radius:leadingRoute?7:4.5,turn:5,grade:false};
+  return {radius:s.hitched?8.5:leadingRoute?12:7.2,turn:s.hitched?1.8:2.5,grade:true};
 }
 
 function gateApproach(i) {
@@ -318,28 +320,130 @@ function navigationWaypoint(dt,profile) {
 }
 
 function hitchedTrailer(x,y,heading,yaw=s.trailerHeading??heading){
-  return {x:x-13*Math.cos(heading)-30*Math.cos(yaw),y:y-13*Math.sin(heading)-30*Math.sin(yaw),heading:yaw};
+  return {x:x-tractorBody.hitch*Math.cos(heading)-trailerBody.drawbar*Math.cos(yaw),y:y-tractorBody.hitch*Math.sin(heading)-trailerBody.drawbar*Math.sin(yaw),heading:yaw};
 }
 
 function rigStep(x,y,X,Y,from,to,profile) {
+  if(x===X&&y===Y&&from===to)return true;
   const index=collisionIndex(true);
   const {radius,grade}=profile;
   if((x!==X||y!==Y)&&!travelClear(x,y,X,Y,radius,grade,index))return false;
   let yaw;
   if(!walk&&!life().mounted&&s.hitched){
     const before=hitchedTrailer(x,y,from);
-    const hitchX=X-13*Math.cos(to),hitchY=Y-13*Math.sin(to);
+    const hitchX=X-tractorBody.hitch*Math.cos(to),hitchY=Y-tractorBody.hitch*Math.sin(to);
     yaw=Math.atan2(hitchY-before.y,hitchX-before.x);
     const bend=Math.abs(wrapAngle(to-yaw));
     if(bend>1.28&&bend>Math.abs(wrapAngle(from-before.heading)))return false;
     const after=hitchedTrailer(X,Y,to,yaw);
-    for(const reach of [-15,0,15]){
+    for(const reach of [-9,0,9]){
       const a=before.x+Math.cos(before.heading)*reach,b=before.y+Math.sin(before.heading)*reach;
       const c=after.x+Math.cos(yaw)*reach,d=after.y+Math.sin(yaw)*reach;
-      if(Math.hypot(c-a,d-b)>.01&&!travelClear(a,b,c,d,reach===0?13:10,grade,index))return false;
+      if(Math.hypot(c-a,d-b)>.01&&!travelClear(a,b,c,d,reach===0?7.8:6,grade,index))return false;
     }
   }
   s.x=X;s.y=Y;heading=to;
   if(yaw!==undefined)s.trailerHeading=yaw;
   return true;
+}
+
+let recoveryPoses=[];
+let recoveryRanch;
+
+function recoveryKey() {
+  return [walk,life().mounted,s.hitched].join('/');
+}
+
+function safePose(pose,profile,index=collisionIndex(true)) {
+  if(clearance(index,pose.x,pose.y)<profile.radius+2)return false;
+  if(!walk&&!life().mounted&&s.hitched){
+    const trailer=hitchedTrailer(pose.x,pose.y,pose.heading,pose.yaw??pose.heading);
+    for(const offset of [-9,0,9]){
+      if(clearance(index,trailer.x+Math.cos(trailer.heading)*offset,
+          trailer.y+Math.sin(trailer.heading)*offset)<9)return false;
+    }
+  }
+  return true;
+}
+
+function rememberRecoveryPose() {
+  if(recoveryRanch!==s){recoveryRanch=s;recoveryPoses=[];}
+  const last=recoveryPoses.at(-1),mode=recoveryKey();
+  if(last?.mode===mode&&Math.hypot(s.x-last.x,s.y-last.y)<9)return;
+  const pose={x:s.x,y:s.y,heading,yaw:s.trailerHeading,mode};
+  if(safePose(pose,driveProfile(false))){
+    recoveryPoses.push(pose);
+    if(recoveryPoses.length>32)recoveryPoses.shift();
+  }
+}
+
+function crossesClosedRail(start,end){
+  const side=(x,y,a,b)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+  const rails=s.paddocks.flatMap((p,i)=>padEdges(i,p.gate)).concat(penEdges(places[0]));
+  const from=[start.x,start.y],to=[end.x,end.y];
+  return rails.some(([a,b])=>side(start.x,start.y,a,b)*side(end.x,end.y,a,b)<0&&
+    side(a[0],a[1],from,to)*side(b[0],b[1],from,to)<0);
+}
+
+function recoverPlayer() {
+  const profile=driveProfile(false),index=collisionIndex(true);
+  const region=(x,y)=>s.paddocks.findIndex((_,i)=>insidePad(i,x,y));
+  const currentRegion=region(s.x,s.y),mode=recoveryKey();
+  const candidates=(recoveryRanch===s?recoveryPoses:[]).filter(p=>p.mode===mode);
+  for(const radius of [8,16,24,32,44,56]){
+    for(let i=0;i<24;i++){
+      const angle=i*Math.PI/12;
+      candidates.push({x:s.x+Math.cos(angle)*radius,y:s.y+Math.sin(angle)*radius,heading,yaw:s.trailerHeading});
+    }
+  }
+  candidates.sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
+  const pose=candidates.find(p=>{
+    const distance=Math.hypot(p.x-s.x,p.y-s.y);
+    if(distance<5||distance>56||region(p.x,p.y)!==currentRegion||!safePose(p,profile,index)||
+        !travelClear(s.x,s.y,p.x,p.y,profile.radius,profile.grade,index))return false;
+    if(walk||life().mounted||!s.hitched)return true;
+    const from=hitchedTrailer(s.x,s.y,heading);
+    const to=hitchedTrailer(p.x,p.y,p.heading,p.yaw??p.heading);
+    return [-9,0,9].every(offset=>travelClear(
+      from.x+Math.cos(from.heading)*offset,from.y+Math.sin(from.heading)*offset,
+      to.x+Math.cos(to.heading)*offset,to.y+Math.sin(to.heading)*offset,7.8,true,index));
+  });
+  if(!pose){record('No clear spot nearby. Reverse away from the obstacle or open the gate.');return false;}
+  if(unrollRun)pauseUnroll();
+  target=null;activeRoute=null;
+  s.x=pose.x;s.y=pose.y;heading=pose.heading;
+  if(life().mounted){life().horseX=s.x;life().horseY=s.y;}
+  else if(!walk&&s.hitched)s.trailerHeading=pose.yaw??heading;
+  record('Moved to a clear spot nearby.');
+  changed();
+  return true;
+}
+
+const cameraBuildings=[...places.filter(p=>p.key!=='herd'),stablePlace];
+
+function cameraPathFraction(from,to,heightAt) {
+  const distance=Math.hypot(to.x-from.x,to.y-from.y,to.z-from.z);
+  const count=Math.max(1,Math.ceil(distance/1.5));
+  const boxes=cameraBuildings.map(p=>({bounds:buildingBounds(p),height:heightAt(p.x,p.y)+46}));
+  const equipment=parkedEquipment();
+  const fences=collisionIndex();
+  if(s.hitched){
+    const tractor=tractorPosition();
+    if(tractor){
+      const tow=hitchedTrailer(tractor.x,tractor.y,tractor.heading);
+      equipment.push(equipmentDestination(tow,trailerBody.length,trailerBody.width));
+    }
+  }
+  const nearbyTrees=farmScenery.trees.filter(p=>Math.hypot(p.x-from.x,p.y-from.y)<distance+15);
+  for(let i=1;i<=count;i++){
+    const t=i/count,x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t,z=from.z+(to.z-from.z)*t;
+    const ground=heightAt(x,y);
+    if(z<ground+2||(z<ground+10&&clearance(fences,x,y)<2)||boxes.some(({bounds:[a,b,A,B],height})=>
+      z<height+2&&x>a-2&&x<A+2&&y>b-2&&y<B+2)||
+      equipment.some(p=>z<heightAt(p.x,p.y)+18&&Math.hypot(x-p.x,y-p.y)<p.equipment.length/2+2)||
+      nearbyTrees.some(p=>z<heightAt(p.x,p.y)+31&&Math.hypot(x-p.x,y-p.y)<8)){
+      return (i-1)/count;
+    }
+  }
+  return 1;
 }
