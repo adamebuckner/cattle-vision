@@ -20,6 +20,59 @@ let hideNoticeAt = 0;
 let gamepadFocus = false;
 let gamepadButtons = [];
 
+const learningTopics = new Set();
+let offeredTopic, offerExpiry = 0, nextOffer = 0;
+let lastMotion = 0;
+
+function learningMode() {
+  return ['minimal','balanced','intensive'].includes(s.learningMode) ? s.learningMode : 'balanced';
+}
+
+function unmastered(topic) {
+  return lessons[topic]?.some((_,i)=>!academy().done[topic]?.includes(i));
+}
+
+function offerLearning(topic) {
+  if(learningMode()!=='minimal'&&unmastered(topic))learningTopics.add(topic);
+}
+
+function updateLearning() {
+  const button=$('practiceOffer'), mode=learningMode();
+  const dateKey=[s.year,s.month,s.day].join('/');
+  const daily=s.learningOffers?.day===dateKey?s.learningOffers:{day:dateKey,topics:[]};
+  const idle=mode!=='minimal'&&morningStep<0&&!target&&!s.moving&&!unrollRun&&
+    !moveTouch&&!lookTouch&&!keys.size&&clock-lastMotion>=1.5;
+  if(offeredTopic&&(!unmastered(offeredTopic)||clock>offerExpiry||!idle))offeredTopic=null;
+  if(idle&&!offeredTopic&&clock>=nextOffer&&daily.topics.length<(mode==='intensive'?5:2)){
+    const topic=[...learningTopics].find(t=>unmastered(t)&&!daily.topics.includes(t));
+    if(topic){
+      offeredTopic=topic;offerExpiry=clock+8;nextOffer=clock+(mode==='intensive'?18:45);
+      learningTopics.delete(topic);daily.topics.push(topic);s.learningOffers=daily;save();
+    }
+  }
+  button.hidden=!offeredTopic||!idle;
+  if(offeredTopic){
+    const label='Practice '+offeredTopic;
+    if(button.textContent!==label)button.textContent=label;
+  }
+}
+
+$('learningMode').onchange=()=>{
+  s.learningMode=$('learningMode').value;
+  if(s.learningMode==='minimal'){learningTopics.clear();offeredTopic=null;}
+  save();
+};
+$('practiceOffer').onclick=()=>{
+  if(!offeredTopic)return;
+  const topic=offeredTopic;
+  offeredTopic=null;
+  showLesson(topic);
+};
+$('recoverPlayer').onclick=()=>{
+  showPlay();
+  recoverPlayer();
+};
+
 function wrapAngle(angle) {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
@@ -96,7 +149,7 @@ let mapPreview = null;
 
 function previewMapRoute(goal) {
   if (unrollRun) return;
-  const profile = driveProfile();
+  const profile = driveProfile(true);
   mapPreview = { goal, path: destinationPlan(goal, profile), key: navigationKey(profile) };
   updateMapRouteControls();
   draw();
@@ -109,7 +162,7 @@ function updateMapRouteControls() {
   $('cancelRoute').hidden = !travelling;
   $('overview').hidden = planned || travelling;
   $('mapRouteStatus').textContent = mapPreview
-    ? planned ? 'Route ready. Tap Go.' : 'No clear route. Try another spot or open the gate.'
+    ? planned ? (mapPreview.goal.place?.name||(mapPreview.goal.equipment?'Parked equipment':'Route ready'))+'. Tap Go.' : 'No clear route. Try another spot or open the gate.'
     : unrollRun ? 'Finish unrolling hay before planning a route.'
       : travelling ? 'Route in progress. Tap to preview a new one.'
         : 'Tap a spot to plan a route.';
@@ -143,7 +196,7 @@ function drawMapRoute(ctx,scale) {
 
 $('startRoute').onclick = () => {
   if (!mapPreview || unrollRun) return;
-  const profile = driveProfile();
+  const profile = driveProfile(true);
   if (mapPreview.key !== navigationKey(profile)) previewMapRoute(mapPreview.goal);
   if (!mapPreview.path) return;
   target = mapPreview.goal;
@@ -166,6 +219,7 @@ function showManagement(tabName) {
     choose(tabName);
     management.querySelector('details').open = true;
   }
+  $('learningMode').value=learningMode();
   management.hidden = false;
   syncPlayLayers();
   $('resume').focus();
@@ -188,7 +242,7 @@ $('replayMorning').onclick = () => { showPlay(); startMorning(); };
 $('skipMorning').onclick = finishMorning;
 $('morningNext').onclick = () => {
   if (morningStep === 2) {
-    if (walk && parked) target = equipmentDestination(parked,28,22);
+    if (walk && parked) target = equipmentDestination(parked,tractorBody.length,tractorBody.width);
     else if (!life().mounted) target = mapDestination(127,432);
     updateMorning();
     focusGame();
@@ -358,6 +412,7 @@ function movePlayer(dt, pad) {
   let y = Number(pressed('s', 'arrowdown')) - Number(pressed('w', 'arrowup')) + pad[1];
   const stickActive = moveTouch && Math.hypot(moveTouch.x, moveTouch.y) > .12;
   if (stickActive || Math.abs(x) + Math.abs(y) > .05) {
+    lastMotion=clock;
     target = null;
     activeRoute = null;
   }
@@ -371,7 +426,12 @@ function movePlayer(dt, pad) {
       const dx=point.x-s.x,dy=point.y-s.y,dist=Math.hypot(dx,dy);
       const angle=Math.atan2(dy,dx);
       heading+=clamp(wrapAngle(angle-heading),-dt*profile.turn,dt*profile.turn);
-      if(dist>.01&&(unrollRun||Math.abs(wrapAngle(angle-heading))<.42)){
+      const error=Math.abs(wrapAngle(angle-heading));
+      if(dist>.01&&s.hitched&&!walk&&!life().mounted&&!unrollRun){
+        // A moving drawbar lets the trailer follow a turn without folding at the hitch.
+        x=Math.cos(heading);y=Math.sin(heading);
+        speedLimit=Math.min(dist,dt*(error>.42?39:65));
+      }else if(dist>.01&&(unrollRun||error<.42)){
         x=dx/dist;y=dy/dist;speedLimit=dist;
         if(!walk&&!unrollRun)speedLimit=Math.min(speedLimit,dt*(s.hitched?72:110));
       }
@@ -402,6 +462,10 @@ function movePlayer(dt, pad) {
   const nextHeading=heading;
   heading=oldHeading;
   if(!rigStep(ox,oy,nx,ny,oldHeading,nextHeading,profile)){
+    if(target&&s.hitched&&!walk&&!life().mounted){
+      const roll=Math.min(distance,dt*34);
+      rigStep(ox,oy,ox+Math.cos(oldHeading)*roll,oy+Math.sin(oldHeading)*roll,oldHeading,oldHeading,profile);
+    }
     if(!target&&nx!==ox)rigStep(ox,oy,nx,oy,oldHeading,nextHeading,profile);
     if(!target&&ny!==oy)rigStep(s.x,s.y,s.x,ny,heading,nextHeading,profile);
     if(s.x===ox&&s.y===oy)rigStep(ox,oy,ox,oy,oldHeading,nextHeading,profile);
@@ -412,6 +476,7 @@ function movePlayer(dt, pad) {
   }
   if (morningStep === 0) walked += Math.hypot(s.x - ox, s.y - oy);
   unrollStep(ox, oy, dt);
+  rememberRecoveryPose();
 }
 
 function updateCamera(dt) {
@@ -471,6 +536,7 @@ function nearbyActions() {
   }
   if (walk && parked && Math.hypot(s.x - parked.x, s.y - parked.y) < 35) add('tractor', 'Get in tractor', toggleWalk);
   const place = near();
+  if (!actions.length && Math.hypot(s.x-stablePlace.x,s.y-stablePlace.y)<45) add('place', 'Visit stable', () => showManagement('life'));
   if (place && !actions.length) add('place', 'Visit ' + place.name.toLowerCase(), () => showManagement(place.key));
   if (!actions.length && tractor && !s.moving && (morningStep < 0 || morningStep >= 4)) {
     add('tractor', 'Get off tractor', toggleWalk);
@@ -517,6 +583,13 @@ function updatePlayHud(t) {
   if (morningStep === 3 && s.load > 0) setMorningStep(4);
   if (morningStep === 3 && (!driving || !inShed())) setMorningStep(2);
   if (morningStep === 2) updateMorning();
+  updateLearning();
+  const destination=target?.label||target?.place?.name||(target?.equipment?'Parked equipment':null);
+  const placeNotice=$('placeNotice');
+  const stableNearby=Math.hypot(s.x-stablePlace.x,s.y-stablePlace.y)<45;
+  const location=destination?'Heading to '+destination:stableNearby?stablePlace.name:near()?.name;
+  placeNotice.hidden=morningStep>=0||!location;
+  if(location&&placeNotice.textContent!==location)placeNotice.textContent=location;
 }
 
 function startMorning() {

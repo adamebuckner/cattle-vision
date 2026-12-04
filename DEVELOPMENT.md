@@ -1,5 +1,26 @@
 # Grass & Grit development
 
+## v3.0.2 alpha
+
+Based on the merged v3.0.1 release. This update addresses #13, #14, #16, #17, and #19.
+
+- The chase camera checks terrain, buildings, fences, timber, and parked or hitched equipment along its path. It pulls in when blocked, lifts above the cab when pulling in would hide the vehicle, and eases out when clear. Existing camera controls and Center view still work.
+- Nearby 3D signs, building colors, and door widths distinguish existing facilities. The HUD identifies nearby facilities and named destinations. Route preview still marks the actual arrival point outside the footprint.
+- Ranch actions run without quiz gates. Balanced learning offers at most two optional prompts per ranch day, only while safely idle. Intensive offers up to five with a shorter cooldown. Minimal hides offers. Ranch Academy practice, scoring, explanations, and saved progress remain available.
+- Menu → Tractor, horse and tools → Get unstuck finds a nearby clear pose on the same side of closed fences. It keeps the mount, cargo, and following cattle. If there is no safe local move, the game leaves the player where they are and explains why.
+- Equipment, livestock, and bales use smaller proportions against the unchanged LiDAR raster. Tractor and trailer widths, hitch geometry, camera framing, and collision clearances use the same model dimensions. Map-assisted herd travel keeps a larger safety buffer. Saved positions, trailer cargo, and grazing balances stay in the same coordinate system.
+- Scale audit: the elevation grid is spaced at 10 m. Treating a horizontal map unit as a meter gives the four illustrated field polygons areas of about 7.1, 9.3, 6.4, and 6.7 acres. The existing 60-acre ledger values are gameplay acreage. The update keeps those values and the field outlines. Vehicle proportions were reduced by 40% within the existing map to leave usable turning room.
+
+### Verification
+
+- Phone-sized Chromium WebGL at 390 × 844 and 844 × 390 showed the camera clearing a shed-side obstruction and restoring its chase distance. Tablet-sized Chromium at 820 × 1180 exercised the canvas fallback.
+- Verified repeated gate and feed actions without modal interruptions, the Balanced daily cap, Minimal mode, voluntary Academy credit, nearby recovery in all four travel modes, and the recovery control through the menu.
+- Passed 36 directed pasture transfers across walking, horseback, and tractor modes, a manual transfer, and a 24-group transfer. A loaded trailer entered an open gate, made a full turn, and exited with its cargo intact.
+- Loaded a save created by v3.0.1 with its position, cash, horse condition, Academy progress, trailer angle, and hay intact.
+
+Physical Safari checks remain open. Issue #18 stays in the backlog because it adds new horse-care gameplay beyond these playtest fixes.
+
+
 ## v3.0.1 alpha
 
 Issues #9 and #10 are addressed together on the merged v3.0 baseline.
