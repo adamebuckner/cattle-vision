@@ -28,7 +28,7 @@ function terrain(d){
   const x=Math.round(vertices.getX(i)),z=Math.round(vertices.getZ(i)),y=elevation(x,z);
   vertices.setXYZ(i,x,y,z);
   const pasture=d.paddocks.some(p=>pointIn(x,z,p.poly));
-  const road=d.scenery.roads.some((r,i)=>r.some((a,j)=>j>0&&segmentDist(x,z,r[j-1],a)<d.scenery.roadWidths[i]/2));
+  const road=d.scenery.turningAreas.some(a=>Math.hypot((x-a.x)/a.rx,(z-a.y)/a.ry)<1)||d.scenery.roads.some((r,i)=>r.some((a,j)=>j>0&&segmentDist(x,z,r[j-1],a)<d.scenery.roadWidths[i]/2));
   const bottom=d.scenery.creek.some((a,j,r)=>j>0&&segmentDist(x,z,r[j-1],a)<22);
   const slope=Math.hypot(elevation(x+5,z)-elevation(x-5,z),elevation(x,z+5)-elevation(x,z-5))/10;
   color.setHex(road?0xb8a38a:bottom?0x426044:pasture?0x78934e:0x527b39);

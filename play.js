@@ -64,6 +64,7 @@ function restorePlayFocus() {
 }
 
 function showPlay() {
+  mapPreview = null;
   clearPlayInput();
   management.hidden = true;
   syncPlayLayers();
@@ -85,9 +86,79 @@ function showMap() {
   $('playHud').hidden = true;
   $('mapHud').hidden = false;
   stage.classList.add('is-map');
-  draw(0);
+  if (target && !unrollRun && activeRoute?.goal !== target) setActiveRoute(target,driveProfile());
+  updateMapRouteControls();
+  draw();
   $('backToPlay').focus();
 }
+
+let mapPreview = null;
+
+function previewMapRoute(goal) {
+  if (unrollRun) return;
+  const profile = driveProfile();
+  mapPreview = { goal, path: destinationPlan(goal, profile), key: navigationKey(profile) };
+  updateMapRouteControls();
+  draw();
+}
+
+function updateMapRouteControls() {
+  const planned = !!mapPreview?.path;
+  const travelling = !!target && !unrollRun && !planned;
+  $('startRoute').hidden = !planned;
+  $('cancelRoute').hidden = !travelling;
+  $('overview').hidden = planned || travelling;
+  $('mapRouteStatus').textContent = mapPreview
+    ? planned ? 'Route ready. Tap Go.' : 'No clear route. Try another spot or open the gate.'
+    : unrollRun ? 'Finish unrolling hay before planning a route.'
+      : travelling ? 'Route in progress. Tap to preview a new one.'
+        : 'Tap a spot to plan a route.';
+}
+
+function drawMapRoute(ctx,scale) {
+  const remaining = !drive3D && mapPreview ? mapPreview.path
+    : activeRoute?.goal === target ? activeRoute?.path : null;
+  if (!remaining?.length) return;
+  const end = remaining[remaining.length-1];
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(s.x,s.y);
+  for (const point of remaining) ctx.lineTo(point.x,point.y);
+  ctx.strokeStyle = '#16342f';
+  ctx.lineWidth = 8/scale;
+  ctx.stroke();
+  ctx.strokeStyle = '#8ff2dc';
+  ctx.lineWidth = 4/scale;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(end.x,end.y,7/scale,0,Math.PI*2);
+  ctx.fillStyle = '#8ff2dc';
+  ctx.fill();
+  ctx.strokeStyle = '#16342f';
+  ctx.lineWidth = 2/scale;
+  ctx.stroke();
+  ctx.restore();
+}
+
+$('startRoute').onclick = () => {
+  if (!mapPreview || unrollRun) return;
+  const profile = driveProfile();
+  if (mapPreview.key !== navigationKey(profile)) previewMapRoute(mapPreview.goal);
+  if (!mapPreview.path) return;
+  target = mapPreview.goal;
+  setActiveRoute(target,profile,mapPreview.path);
+  showPlay();
+};
+
+$('cancelRoute').onclick = () => {
+  target = null;
+  activeRoute = null;
+  mapPreview = null;
+  updateMapRouteControls();
+  draw();
+  $('backToPlay').focus();
+};
 
 function showManagement(tabName) {
   clearPlayInput();
@@ -117,7 +188,7 @@ $('replayMorning').onclick = () => { showPlay(); startMorning(); };
 $('skipMorning').onclick = finishMorning;
 $('morningNext').onclick = () => {
   if (morningStep === 2) {
-    if (walk && parked) target = { x: parked.x, y: parked.y };
+    if (walk && parked) target = equipmentDestination(parked,28,22);
     else if (!life().mounted) target = mapDestination(127,432);
     updateMorning();
     focusGame();
@@ -286,7 +357,10 @@ function movePlayer(dt, pad) {
   let x = Number(pressed('d', 'arrowright')) - Number(pressed('a', 'arrowleft')) + pad[0];
   let y = Number(pressed('s', 'arrowdown')) - Number(pressed('w', 'arrowup')) + pad[1];
   const stickActive = moveTouch && Math.hypot(moveTouch.x, moveTouch.y) > .12;
-  if (stickActive || Math.abs(x) + Math.abs(y) > .05) target = null;
+  if (stickActive || Math.abs(x) + Math.abs(y) > .05) {
+    target = null;
+    activeRoute = null;
+  }
   const profile=driveProfile(),oldHeading=heading;
   let speedLimit = Infinity;
   if (target) {

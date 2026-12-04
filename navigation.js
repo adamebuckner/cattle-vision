@@ -3,7 +3,7 @@
 const routeCell = 8;
 const obstacleCell = 64;
 const routeGrids = new Map();
-let obstacleIndex;
+const obstacleIndexes = new Map();
 let terrainSamples;
 import('./terrain-data.js').then(({ terrainData }) => {
   terrainSamples = terrainData;
@@ -37,9 +37,21 @@ function penEdges(place){
   ];
 }
 
-function collisionIndex() {
-  const key=gateMask();
-  if (obstacleIndex?.key===key) return obstacleIndex;
+function equipmentDestination(pose,length,width) {
+  return {x:pose.x,y:pose.y,equipment:{heading:pose.heading||0,length,width}};
+}
+
+function parkedEquipment() {
+  const spots=[];
+  if((walk||life().mounted)&&parked)spots.push(equipmentDestination(parked,28,22));
+  if(s.trailerOwned&&!s.hitched)spots.push(equipmentDestination(parkedTrailer(),42,24));
+  return spots;
+}
+
+function collisionIndex(includeEquipment=false) {
+  const equipment=includeEquipment?parkedEquipment():[];
+  const key=gateMask()+(includeEquipment?'/'+JSON.stringify(equipment):'');
+  if (obstacleIndexes.has(key)) return obstacleIndexes.get(key);
   const buckets=new Map();
   const insert=(bounds,distance)=>{
     const [x,y,X,Y]=bounds;
@@ -68,8 +80,17 @@ function collisionIndex() {
   for(const t of farmScenery.trees)insert([t.x-4,t.y-4,t.x+4,t.y+4],(x,y)=>Math.hypot(x-t.x,y-t.y)-4);
   for(const p of farmScenery.ponds)insert([p.x-p.rx,p.y-p.ry,p.x+p.rx,p.y+p.ry],
     (x,y)=>(Math.hypot((x-p.x)/p.rx,(y-p.y)/p.ry)-1)*Math.min(p.rx,p.ry));
-  obstacleIndex={key,buckets,width:worldW()};
-  return obstacleIndex;
+  for(const {x,y,equipment:body} of equipment){
+    const radius=body.width/2,half=Math.max(0,body.length/2-radius);
+    const a=[x-Math.cos(body.heading)*half,y-Math.sin(body.heading)*half];
+    const b=[x+Math.cos(body.heading)*half,y+Math.sin(body.heading)*half];
+    insert([Math.min(a[0],b[0])-radius,Math.min(a[1],b[1])-radius,
+      Math.max(a[0],b[0])+radius,Math.max(a[1],b[1])+radius],(X,Y)=>segDist(X,Y,a,b)-radius);
+  }
+  const index={key,buckets,width:worldW()};
+  if(obstacleIndexes.size>=6)obstacleIndexes.clear();
+  obstacleIndexes.set(key,index);
+  return index;
 }
 
 function clearance(index,x,y) {
@@ -142,8 +163,7 @@ class RouteQueue {
 
 const routeNeighbors=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
 
-function planRoute(start,goal,radius,grade=false,avoid=null) {
-  const index=collisionIndex();
+function planRoute(start,goal,radius,grade=false,avoid=null,index=collisionIndex()) {
   const clear=(a,b)=>travelClear(a.x,a.y,b.x,b.y,radius,grade,index) &&
     (!avoid||segDist(avoid.x,avoid.y,[a.x,a.y],[b.x,b.y])>avoid.radius);
   if(clearance(index,goal.x,goal.y)<radius)return null;
@@ -153,8 +173,9 @@ function planRoute(start,goal,radius,grade=false,avoid=null) {
   function anchor(position,leaving) {
     const x=Math.round(position.x/routeCell),y=Math.round(position.y/routeCell);
     let best=-1,distance=Infinity;
-    for(let j=Math.max(0,y-5);j<=Math.min(rows-1,y+5);j++){
-      for(let i=Math.max(0,x-5);i<=Math.min(columns-1,x+5);i++){
+    const reach=leaving&&clearance(index,position.x,position.y)<radius?9:5;
+    for(let j=Math.max(0,y-reach);j<=Math.min(rows-1,y+reach);j++){
+      for(let i=Math.max(0,x-reach);i<=Math.min(columns-1,x+reach);i++){
         const id=j*columns+i,p=point(id),d=Math.hypot(position.x-p.x,position.y-p.y);
         if(free[id]&&d<distance&&(leaving?clear(position,p):clear(p,position))){
           best=id;distance=d;
@@ -223,6 +244,8 @@ function mapDestination(x,y) {
     const gate=gatePoint(i);
     if(Math.abs(y-gate.y)<8&&Math.abs(x-gate.x)<gate.half)return gateApproach(i);
   }
+  const equipment=parkedEquipment().find(p=>Math.hypot(p.x-x,p.y-y)<p.equipment.length/2+3);
+  if(equipment)return equipment;
   const place=[...places,stablePlace].find(p=>{
     if(p.key==='herd')return false;
     const [a,b,A,B]=buildingBounds(p);
@@ -232,6 +255,13 @@ function mapDestination(x,y) {
 }
 
 function approachPoints(goal,radius) {
+  if(goal.equipment){
+    const {heading,length,width}=goal.equipment;
+    return [0,Math.PI/2,Math.PI,-Math.PI/2].map((offset,i)=>{
+      const angle=heading+offset,reach=(i%2?width:length)/2+radius+4;
+      return {x:goal.x+Math.cos(angle)*reach,y:goal.y+Math.sin(angle)*reach};
+    }).sort((a,b)=>Math.hypot(a.x-s.x,a.y-s.y)-Math.hypot(b.x-s.x,b.y-s.y));
+  }
   if(!goal.place)return [goal];
   const p=goal.place,[x,y,X,Y]=buildingBounds(p),offset=radius+4;
   return [{x:p.x,y:Y+offset},{x:p.x,y:y-offset},{x:x-offset,y:p.y},{x:X+offset,y:p.y}]
@@ -240,30 +270,35 @@ function approachPoints(goal,radius) {
 
 function destinationPlan(goal,profile,avoid=null) {
   for(const endpoint of approachPoints(goal,profile.radius)){
-    const path=planRoute(s,endpoint,profile.radius,profile.grade,avoid);
+    const path=planRoute(s,endpoint,profile.radius,profile.grade,avoid,collisionIndex(true));
     if(path)return path;
   }
   return null;
 }
 
 let activeRoute;
+function navigationKey(profile) {
+  return collisionIndex(true).key+':'+profile.radius+':'+!!terrainSamples;
+}
+
+function setActiveRoute(goal,profile,path=destinationPlan(goal,profile)) {
+  activeRoute={goal,key:navigationKey(profile),path,progress:0,x:s.x,y:s.y,retryAt:null};
+}
+
 function navigationWaypoint(dt,profile) {
   if(unrollRun)return target;
-  const key=gateMask()+':'+profile.radius;
-  if(activeRoute?.goal!==target||activeRoute.key!==key){
-    const path=destinationPlan(target,profile);
-    activeRoute={goal:target,key,path,progress:0,x:s.x,y:s.y,retried:false};
-  }
+  if(activeRoute?.goal!==target||activeRoute.key!==navigationKey(profile))setActiveRoute(target,profile);
   const route=activeRoute;
   if(route.path&&Math.hypot(s.x-route.x,s.y-route.y)>3){
     route.x=s.x;route.y=s.y;route.progress=0;
   }else route.progress+=dt;
-  if(route.path&&route.progress>2.65&&!route.retried){
+  if(route.retryAt&&Math.hypot(s.x-route.retryAt.x,s.y-route.retryAt.y)>32)route.retryAt=null;
+  if(route.path&&route.progress>2.65&&!route.retryAt){
     const blocked=route.path[0];
     const angle=Math.atan2(blocked.y-s.y,blocked.x-s.x);
     const avoid={x:s.x+Math.cos(angle)*18,y:s.y+Math.sin(angle)*18,radius:11};
     route.path=destinationPlan(target,profile,avoid);
-    route.progress=0;route.retried=true;
+    route.progress=0;route.retryAt={x:s.x,y:s.y};
   }
   if(!route.path||route.progress>3.2){
     target=null;activeRoute=null;
@@ -272,7 +307,7 @@ function navigationWaypoint(dt,profile) {
   }
   const path=route.path;
   while(path.length>1&&Math.hypot(path[0].x-s.x,path[0].y-s.y)<4 &&
-      travelClear(s.x,s.y,path[1].x,path[1].y,profile.radius,profile.grade))path.shift();
+      travelClear(s.x,s.y,path[1].x,path[1].y,profile.radius,profile.grade,collisionIndex(true)))path.shift();
   const next=path[0];
   if(path.length===1&&Math.hypot(next.x-s.x,next.y-s.y)<3){
     if(Number.isFinite(target.heading))heading=target.heading;
@@ -287,7 +322,7 @@ function hitchedTrailer(x,y,heading,yaw=s.trailerHeading??heading){
 }
 
 function rigStep(x,y,X,Y,from,to,profile) {
-  const index=collisionIndex();
+  const index=collisionIndex(true);
   const {radius,grade}=profile;
   if((x!==X||y!==Y)&&!travelClear(x,y,X,Y,radius,grade,index))return false;
   let yaw;
