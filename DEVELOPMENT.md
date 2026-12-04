@@ -1,5 +1,33 @@
 # Grass & Grit development
 
+## v3.0 alpha
+
+Development starts with ease of use, following issue #7 and the v2.9 baseline from PR #6. The release review targets the v2.9 branch. The v2.9 head, `main`, and Pages publishing settings are separate from this work.
+
+### Completed
+
+- Play opens in a viewport-sized 3D driving view. Portrait is usable, landscape offers a wider view, and the page stays fixed while the management drawer can scroll on its own.
+- The left touch stick moves in screen directions. The right side drags the camera independently through a full turn. Holding the joystick locks its movement directions until release, so a second thumb can rotate the view without steering the tractor. Center view returns to chase mode.
+- Short nearby action buttons use the existing gate, cattle, horse, feeding, and trailer routines. Gates and cattle have separate buttons, and the Academy still introduces actions where its lessons applied in v2.9.
+- The minimap shows the player's position and heading. It opens into a zoomable overhead ranch map with tap-to-drive destinations. Menu sections keep management, Academy, services, tools, customization, the journal, and writing and math feedback reachable.
+- The optional Morning chores introduction teaches driving and looking, then takes the player to the shed to load hay. It can be skipped or replayed. Completion is an additive field in the existing browser save.
+- Keyboard movement and ranch action keys are retained. Q and R orbit the camera, V centers it, T opens the map, and Esc opens or backs out of the menu. On a standard gamepad, the left stick drives, the right stick looks, and Start/Options opens the ranch menu. The D-pad and A/✕ select and use visible buttons. Advance a week is in Manage ranch.
+- The LiDAR raster, pasture collision geometry, ranch economy, and lesson content remain the v2.9 baseline. Portrait WebGL uses a wider field of view to keep the driving area readable. No new location data, third-party services, or hosting dependencies were added.
+
+### Validation and remaining work
+
+| Playtest | Result |
+| --- | --- |
+| Chromium touch emulation at 390 × 844 and 844 × 390 with software WebGL | Passed viewport sizing, no page scroll, portrait rotate hint, safe-area insets, and resizing between orientations. The joystick and camera worked together, dragging the camera repeatedly completed a 360-degree turn without turning the tractor, and releasing or canceling input stopped the assigned control. |
+| Phone gameplay | Passed Morning chores through loading hay, opening the ranch menu and Academy, setting a destination from the overhead map, and using the contextual gate, cattle, horse, hitch, load, park, and unroll actions. |
+| Chromium touch emulation at 820 × 1180 and 1180 × 820 | Passed tablet layout and touch movement with the canvas fallback. |
+| Chromium desktop keyboard and simulated Gamepad API input | Passed movement, camera, map, menu, and fallback checks with the CDN blocked. The grazing lesson opened from the gate action and awarded progress before opening the gate. Standard gamepad axes and menu buttons passed simulation. |
+| Browser save created with v2.9 | v3.0 restored cash, ranch position and heading, tractor cargo, delivered hay, horse, trailer parking, and Academy progress using the same storage key. |
+
+Captured three screenshots from the running game for review. They show portrait Morning chores, landscape gate and cattle controls, and the expanded overhead map. For a repeat test, serve the static files locally and block the Three.js CDN to check the canvas fallback.
+
+The v2.9 ranch map still uses locally positioned, approximate fields, roads, creeks, ponds, and timber. No approved replacement geometry was supplied for this pass. Review future geometry from approved, sanitized references after the play controls have passed family testing. Keep physical iPhone and iPad Safari, physical controller compatibility, and performance on low-cost laptops on the playtest list.
+
 ## v2.9 alpha
 
 The game remains a static GitHub Pages project. Run `python -m http.server 8000` from the repository and open `http://localhost:8000/`. WebGL loads the existing pinned Three.js module. The overhead map and canvas driving view support play if WebGL is unavailable.

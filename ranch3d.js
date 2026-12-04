@@ -183,14 +183,17 @@ function clear(g){while(g.children.length)g.remove(g.children[0])}function fence
   rear.visible=d.rearBale>0&&!d.hitched;
  }
  if(player.userData.bucket)player.userData.bucket.position.y=5+d.loader*5;if(!d.mounted&&!d.walk)groundVehicle(player,d.x,d.y,d.heading,10,9);
- else{player.position.set(d.x,elevation(d.x,d.y),d.y);player.rotation.y=-d.heading;}let moving=Math.hypot(d.x-(lastX??d.x),d.y-(lastY??d.y))>.05;lastX=d.x;lastY=d.y;player.userData.legs?.forEach((l,j)=>l.rotation.z=moving?Math.sin(d.clock*12+j*Math.PI/2)*.5:0);let w=api.canvas.clientWidth,h=api.canvas.clientHeight;if(!w||!h)return;if(renderer.domElement.width!==Math.round(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}player.visible=d.cameraMode!==1;
+ else{player.position.set(d.x,elevation(d.x,d.y),d.y);player.rotation.y=-d.heading;}let moving=Math.hypot(d.x-(lastX??d.x),d.y-(lastY??d.y))>.05;lastX=d.x;lastY=d.y;player.userData.legs?.forEach((l,j)=>l.rotation.z=moving?Math.sin(d.clock*12+j*Math.PI/2)*.5:0);let w=api.canvas.clientWidth,h=api.canvas.clientHeight;if(!w||!h)return;if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.floor(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);camera.aspect=w/h;
+ const portraitFov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(24))/camera.aspect));
+ camera.fov=T.MathUtils.clamp(portraitFov,65,95);
+ camera.updateProjectionMatrix()}player.visible=d.cameraMode!==1;
  const first=cameraYaw===undefined;
- cameraYaw=first?d.heading:pivot(cameraYaw,d.heading,dt);
+ cameraYaw=first?(d.viewYaw ?? d.heading):pivot(cameraYaw,d.viewYaw ?? d.heading,dt);
  const cos=Math.cos(cameraYaw),sin=Math.sin(cameraYaw);
  const dist=d.cameraMode===1?3:d.cameraMode===2?110:75;
  const x=d.x-cos*dist,z=d.y-sin*dist,ground=elevation(d.x,d.y);
  eye.set(x,Math.max(elevation(x,z)+8,ground+(d.cameraMode===1?25:d.cameraMode===2?85:43)),z);
- aim.set(d.x+cos*30,ground+12,d.y+sin*30);
+ aim.set(d.x+cos*30,ground+12+(d.viewPitch||0)*65,d.y+sin*30);
  const blend=first?1:1-Math.exp(-dt*10);
  camera.position.lerp(eye,blend);
  camera.position.y=Math.max(camera.position.y,elevation(camera.position.x,camera.position.z)+8);
